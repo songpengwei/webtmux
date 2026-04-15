@@ -41,13 +41,35 @@ class WebTmux {
     this.fitAddon = null;
     this.ws = null;
     this.reconnectInterval = null;
-    this.bufferSize = 1024 * 1024;
+    this.bufferSize = 1024;
     this.inCopyMode = false;
     this.layout = null;
     this.pendingSessionSwitch = null;
     this.oscBuffer = ''; // Buffer for OSC sequence detection
 
     this.init();
+  }
+
+  bytesToBinaryString(bytes) {
+    const chunkSize = 0x8000;
+    let binary = '';
+
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const chunk = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode(...chunk);
+    }
+
+    return binary;
+  }
+
+  sendInputBytes(bytes) {
+    const effectiveBufferSize = Math.max(1, this.bufferSize - 1);
+    const maxChunkSize = Math.max(1, Math.floor(effectiveBufferSize / 4) * 3);
+
+    for (let i = 0; i < bytes.length; i += maxChunkSize) {
+      const chunk = bytes.subarray(i, i + maxChunkSize);
+      this.sendMessage(MSG.Input, btoa(this.bytesToBinaryString(chunk)));
+    }
   }
 
   init() {
@@ -119,9 +141,7 @@ class WebTmux {
         ev.preventDefault(); // Prevent browser's native paste
         navigator.clipboard.readText().then(text => {
           if (text) {
-            const bytes = this.encoder.encode(text);
-            const binary = String.fromCharCode(...bytes);
-            this.sendMessage(MSG.Input, btoa(binary));
+            this.sendInputBytes(this.encoder.encode(text));
           }
         }).catch(err => {
           console.warn('Failed to paste:', err);
@@ -141,8 +161,8 @@ class WebTmux {
       if (arrowMap[ev.key]) {
         // Send raw CSI sequence
         const seq = arrowMap[ev.key];
-        const binary = String.fromCharCode(...[...seq].map(c => c.charCodeAt(0)));
-        this.sendMessage(MSG.Input, btoa(binary));
+        const bytes = new Uint8Array([...seq].map(c => c.charCodeAt(0)));
+        this.sendInputBytes(bytes);
         return false; // Prevent xterm.js default handling
       }
 
@@ -156,8 +176,8 @@ class WebTmux {
         };
         const key = ev.key.toLowerCase();
         if (ctrlMap[key]) {
-          const binary = String.fromCharCode(ctrlMap[key].charCodeAt(0));
-          this.sendMessage(MSG.Input, btoa(binary));
+          const bytes = new Uint8Array([ctrlMap[key].charCodeAt(0)]);
+          this.sendInputBytes(bytes);
           return false;
         }
       }
@@ -171,10 +191,8 @@ class WebTmux {
         this.sendMessage(MSG.TmuxCopyMode, '0');
         this.inCopyMode = false;
       }
-      // Encode string to bytes, then to base64 (matches original gotty)
-      const bytes = this.encoder.encode(data);
-      const binary = String.fromCharCode(...bytes);
-      this.sendMessage(MSG.Input, btoa(binary));
+
+      this.sendInputBytes(this.encoder.encode(data));
     });
 
     // Setup touch/scroll handling for copy mode
