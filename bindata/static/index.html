@@ -7,40 +7,385 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- xterm.js styles -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
 
   <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121a2b;
+      --panel-2: #182238;
+      --panel-3: #1f2c47;
+      --border: #2b3b5d;
+      --accent: #6ee7b7;
+      --accent-2: #8fb8ff;
+      --text: #e5edf8;
+      --muted: #8fa1c1;
+      --danger: #f87171;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #1a1a2e;
+      background:
+        radial-gradient(circle at top left, rgba(110, 231, 183, 0.10), transparent 32%),
+        radial-gradient(circle at top right, rgba(143, 184, 255, 0.12), transparent 28%),
+        linear-gradient(180deg, #0c1322 0%, #08101b 100%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+
+    body {
+      overscroll-behavior: none;
+    }
+
     #app {
-      display: flex;
       height: 100%;
       width: 100%;
+      display: flex;
+      flex-direction: column;
     }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(43, 59, 93, 0.8);
+      background: rgba(9, 15, 28, 0.78);
+      backdrop-filter: blur(12px);
+    }
+
+    .title-group {
+      min-width: 0;
+    }
+
+    .title-label {
+      font-size: 11px;
+      line-height: 1;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+
+    .title-main {
+      font-size: 14px;
+      line-height: 1.3;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-meta {
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid rgba(43, 59, 93, 0.85);
+      border-radius: 999px;
+      background: rgba(18, 26, 43, 0.95);
+    }
+
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #08101b;
+    }
+
+    .status-pill {
+      border: 1px solid rgba(43, 59, 93, 0.85);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(18, 26, 43, 0.95);
+    }
+
+    .status-pill.connected {
+      color: var(--accent);
+    }
+
+    .workspace {
+      min-height: 0;
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+
+    .view {
+      min-height: 0;
+      flex: 1;
+      display: none;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    #terminal-view {
+      min-width: 0;
+      position: relative;
+    }
+
     #terminal-container {
       flex: 1;
       min-width: 0;
+      position: relative;
     }
+
     #terminal {
       height: 100%;
       width: 100%;
     }
+
     .xterm {
       height: 100%;
-      padding: 8px;
+      padding: 10px;
+    }
+
+    #native-view {
+      flex-direction: column;
+      min-width: 0;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    .native-layout {
+      min-height: 0;
+      flex: 1;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      gap: 12px;
+    }
+
+    .context-strip,
+    .native-actions,
+    .composer-card,
+    .transcript-card {
+      border: 1px solid rgba(43, 59, 93, 0.85);
+      background: rgba(18, 26, 43, 0.9);
+      border-radius: 18px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+    }
+
+    .context-strip {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .context-item {
+      min-width: 0;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(31, 44, 71, 0.72);
+    }
+
+    .context-k {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 4px;
+    }
+
+    .context-v {
+      font-size: 14px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .native-actions {
+      padding: 10px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .native-action-btn {
+      flex: 0 0 auto;
+      border: 1px solid rgba(43, 59, 93, 0.9);
+      border-radius: 999px;
+      background: rgba(31, 44, 71, 0.8);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+
+    .transcript-card {
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .transcript-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(43, 59, 93, 0.85);
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .native-transcript {
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      padding: 16px 14px 24px;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+      line-height: 1.55;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .native-empty {
+      color: var(--muted);
+    }
+
+    .composer-card {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .composer-input {
+      width: 100%;
+      min-height: 56px;
+      max-height: 180px;
+      resize: none;
+      border: 1px solid rgba(43, 59, 93, 0.9);
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: rgba(9, 15, 28, 0.75);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+
+    .composer-input::placeholder {
+      color: var(--muted);
+    }
+
+    .composer-send {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #08101b;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      min-height: 56px;
+    }
+
+    .native-hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .terminal-mode webtmux-mobile-controls {
+      display: block;
+    }
+
+    .native-mode webtmux-mobile-controls,
+    .native-mode webtmux-sidebar {
+      display: none !important;
+    }
+
+    @media (max-width: 1024px) {
+      .topbar {
+        padding: 12px;
+      }
+
+      .status-pill {
+        display: none;
+      }
+
+      .context-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .topbar-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      #native-view {
+        padding: 10px;
+      }
+
+      .composer-card {
+        grid-template-columns: 1fr;
+      }
+
+      .composer-send {
+        width: 100%;
+      }
     }
   </style>
 
-  <!-- ES Module imports -->
   <script type="importmap">
   {
     "imports": {
@@ -54,16 +399,85 @@
   </script>
 </head>
 
-<body class="bg-gray-900">
+<body>
   <div id="app">
-    <div id="terminal-container">
-      <div id="terminal"></div>
-    </div>
-    <webtmux-sidebar id="sidebar" class="hidden lg:block"></webtmux-sidebar>
-  </div>
+    <div id="app-shell" class="app-shell terminal-mode">
+      <header class="topbar">
+        <div class="title-group">
+          <div class="title-label">WebTmux</div>
+          <div id="title-main" class="title-main">{{ .title }}</div>
+          <div id="title-meta" class="title-meta">Connecting...</div>
+        </div>
+        <div class="topbar-actions">
+          <div class="mode-switcher" aria-label="Mode switcher">
+            <button id="mode-terminal" class="mode-btn" type="button">Terminal</button>
+            <button id="mode-native" class="mode-btn" type="button">Chat</button>
+          </div>
+          <div id="connection-status" class="status-pill">Disconnected</div>
+        </div>
+      </header>
 
-  <!-- Mobile controls (shown on small screens) -->
-  <webtmux-mobile-controls class="lg:hidden"></webtmux-mobile-controls>
+      <main class="workspace">
+        <section id="terminal-view" class="view active">
+          <div id="terminal-container">
+            <div id="terminal"></div>
+          </div>
+          <webtmux-sidebar id="sidebar" class="hidden lg:block"></webtmux-sidebar>
+        </section>
+
+        <section id="native-view" class="view" aria-label="Chat mode">
+          <div class="native-layout">
+            <div class="context-strip">
+              <div class="context-item">
+                <div class="context-k">Session</div>
+                <div id="context-session" class="context-v">Unknown</div>
+              </div>
+              <div class="context-item">
+                <div class="context-k">Window</div>
+                <div id="context-window" class="context-v">Unknown</div>
+              </div>
+              <div class="context-item">
+                <div class="context-k">Pane</div>
+                <div id="context-pane" class="context-v">Unknown</div>
+              </div>
+            </div>
+
+            <div class="native-actions">
+              <button id="native-pane-btn" class="native-action-btn" type="button">Next Pane</button>
+              <button id="native-window-btn" class="native-action-btn" type="button">Next Window</button>
+              <button id="native-copy-btn" class="native-action-btn" type="button">Copy Output</button>
+              <button id="native-clear-btn" class="native-action-btn" type="button">Clear View</button>
+              <button id="native-terminal-btn" class="native-action-btn" type="button">Open Terminal</button>
+            </div>
+
+            <section class="transcript-card">
+              <div class="transcript-header">
+                <span>Mobile Native Mode</span>
+                <span id="native-transcript-meta">Readable output only. Switch to Terminal for full TUI apps.</span>
+              </div>
+              <div id="native-transcript" class="native-transcript">
+                <div class="native-empty">Output from the active pane will appear here.</div>
+              </div>
+            </section>
+
+            <section class="composer-card">
+              <div>
+                <textarea
+                  id="native-composer"
+                  class="composer-input"
+                  placeholder="Send a prompt or shell command. Press Enter to send, Shift+Enter for a newline."
+                ></textarea>
+                <div class="native-hint">This mode is optimized for chat-style coding workflows on phones.</div>
+              </div>
+              <button id="native-send" class="composer-send" type="button">Send</button>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <webtmux-mobile-controls class="lg:hidden"></webtmux-mobile-controls>
+  </div>
 
   <script src="./auth_token.js"></script>
   <script src="./config.js"></script>
